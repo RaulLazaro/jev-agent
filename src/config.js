@@ -7,7 +7,7 @@
  *
  * The ledger lives under ~/.local/state/jev/ledger.jsonl.
  */
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -153,9 +153,7 @@ export function resolveSettings({ config = loadConfig(), credentials = loadCrede
   if (!/^https?:\/\//.test(baseUrl)) {
     return { error: `base URL must start with http:// or https:// (got "${baseUrl}")` }
   }
-  const model = isCustom || !provider.model
-    ? (String(config.model ?? '').trim() || provider.model)
-    : (String(config.model ?? '').trim() || provider.model)
+  const model = String(config.model ?? '').trim() || provider.model
 
   let apiKey = ''
   let keySource = 'missing'

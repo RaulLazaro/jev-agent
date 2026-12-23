@@ -21,11 +21,10 @@ import { Ledger, dayKey } from './ledger.js'
 import { PROVIDERS, PROVIDER_IDS, getProvider } from './providers.js'
 import { runTool } from './tool.js'
 import { startMcpServer } from './mcp.js'
-
-const VERSION = '0.1.0'
+import { VERSION } from './version.js'
 const BOOLEAN_FLAGS = new Set([
   'help', 'h', 'version', 'json', 'from-opencode-auth', 'no-limits', 'clear-key', 'key-stdin',
-  'copy', 'symlink', 'raw',
+  'symlink',
 ])
 
 const SKILL_FILE = fileURLToPath(new URL('../skills/jev/SKILL.md', import.meta.url))
@@ -71,7 +70,7 @@ export function readStdin(stream = process.stdin) {
   })
 }
 
-function readMaybeFile(value, env = process.env) {
+function readMaybeFile(value) {
   if (typeof value !== 'string') return value
   if (value === '-') return readStdin()
   if (value.startsWith('@')) return readFileSync(value.slice(1), 'utf8')
@@ -81,6 +80,7 @@ function readMaybeFile(value, env = process.env) {
 function parseNumberFlag(flags, name, { integer = false, min = 0 } = {}) {
   if (!(name in flags)) return undefined
   const raw = flags[name]
+  if (raw === true) throw new Error(`--${name} needs a value`)
   const num = Number(raw)
   if (!Number.isFinite(num) || num < min || (integer && !Number.isInteger(num))) {
     throw new Error(`--${name} must be ${integer ? 'an integer' : 'a number'} >= ${min} (got ${JSON.stringify(raw)})`)
@@ -221,13 +221,15 @@ async function cmdSetup(flags, out, env) {
   } else {
     let key = null
     let source = null
-    if (typeof flags.key === 'string') {
+    if (flags.key !== undefined) {
+      if (typeof flags.key !== 'string' || !flags.key.trim()) throw new Error('--key needs a non-empty value')
       key = flags.key
       source = 'flag'
     } else if (flags['key-stdin']) {
       key = (await readStdin()).trim()
       source = 'stdin'
-    } else if (typeof flags['key-env'] === 'string') {
+    } else if (flags['key-env'] !== undefined) {
+      if (typeof flags['key-env'] !== 'string') throw new Error('--key-env needs an environment variable name')
       key = String(env[flags['key-env']] ?? '').trim()
       source = `env:${flags['key-env']}`
       if (!key) throw new Error(`environment variable ${flags['key-env']} is empty`)
@@ -258,11 +260,11 @@ async function cmdSetup(flags, out, env) {
 async function cmdAsk(flags, out, env) {
   let args
   if (typeof flags.input === 'string') {
-    const text = await readMaybeFile(flags.input, env)
+    const text = await readMaybeFile(flags.input)
     args = JSON.parse(text)
   } else {
-    const state = readMaybeFile(flags.state, env)
-    const rawQuestions = readMaybeFile(flags.questions, env)
+    const state = readMaybeFile(flags.state)
+    const rawQuestions = readMaybeFile(flags.questions)
     if (state === undefined || rawQuestions === undefined) {
       throw new Error('use --input <file|-> with {state, questions}, or pass --state and --questions')
     }
@@ -293,7 +295,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
   const errOut = io.err || process.stderr
   const env = io.env || process.env
   const { positional, flags } = parseArgs(argv)
-  const command = positional[0] || (flags.help ? 'help' : 'help')
+  const command = positional[0] || 'help'
   const rest = positional.slice(1)
 
   if (flags.version || command === 'version') {
@@ -317,6 +319,24 @@ export async function main(argv = process.argv.slice(2), io = {}) {
   }
   if (command === 'providers') {
     out.write(providersText() + '\n')
+    return
+  }
+  if (command === 'ledger') {
+    const ledger = new Ledger(ledgerPath(env))
+    const summary = ledger.summary()
+    if (flags.json) out.write(JSON.stringify(summary, null, 2) + '\n')
+    else {
+      out.write(
+        `today (${summary.day}): ${summary.calls} call${summary.calls === 1 ? '' : 's'}`
+        + `${summary.failures ? ` (${summary.failures} failed)` : ''}`
+        + ` · ${summary.inputTokens} input tokens · est ${money(summary.costUsd)}\n`,
+      )
+      out.write(
+        `total: ${summary.total.calls} call${summary.total.calls === 1 ? '' : 's'}`
+        + ` · ${summary.total.inputTokens} input tokens · est ${money(summary.total.costUsd)}\n`,
+      )
+      out.write(`ledger: ${summary.file}\n`)
+    }
     return
   }
   if (command === 'test') {
@@ -361,7 +381,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       return
     }
     out.write(`${SKILL_FILE}\n`)
-    out.write('Install it with: jev skill install --target claude,opencode,orca\n')
+    out.write('Install it with: jev skill install --target all\n')
     return
   }
   if (command === 'paths') {
@@ -391,6 +411,7 @@ Usage:
   jev ask --input <file|-> [--json]
   jev ask --state <text|@file|-> --questions <json|@file> [--json]
   jev providers                List supported providers
+  jev ledger [--json]          Show today's and cumulative ledger totals
   jev mcp                      Run the MCP server on stdio (for Claude Code, Orca, etc.)
   jev skill [install --target all|claude,opencode,orca,codex] [--symlink]
   jev paths                    Show config, credentials, ledger and skill paths

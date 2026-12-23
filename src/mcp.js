@@ -5,9 +5,10 @@
 import { createInterface } from 'node:readline'
 
 import { TOOL_DESCRIPTION, runTool } from './tool.js'
+import { VERSION } from './version.js'
 
 export const SERVER_NAME = 'jev'
-export const SERVER_VERSION = '0.1.0'
+export const SERVER_VERSION = VERSION
 export const TOOL_NAME = 'ask'
 
 export const TOOL_INPUT_SCHEMA = {
