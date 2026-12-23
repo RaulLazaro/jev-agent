@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,7 +27,33 @@ const BOOLEAN_FLAGS = new Set([
   'symlink',
 ])
 
-const SKILL_FILE = fileURLToPath(new URL('../skills/jev/SKILL.md', import.meta.url))
+const SKILLS_DIR = fileURLToPath(new URL('../skills', import.meta.url))
+
+export const BUNDLED_SKILLS = {
+  jev: {
+    dir: join(SKILLS_DIR, 'jev'),
+    description: 'Use the jev_ask / MCP tool: when to call Jev, primitives, batching and question design for jev-agent.',
+  },
+  'typesafe-ai': {
+    dir: join(SKILLS_DIR, 'typesafe-ai'),
+    description: 'Official TypeSafe skill (vendored verbatim): build software and integrations with the TypeSafe/System One API and Jev.',
+  },
+  'building-with-typesafe-jev': {
+    dir: join(SKILLS_DIR, 'building-with-typesafe-jev'),
+    description: 'Community-recommended skill by aaddrick (vendored verbatim): typed decisions, calibrated confidence and prior art for building with Jev.',
+  },
+}
+
+function selectedSkillNames(flags) {
+  const raw = String(flags.skill || flags.skills || 'all')
+  const names = raw === 'all' ? Object.keys(BUNDLED_SKILLS) : raw.split(',').map((s) => s.trim()).filter(Boolean)
+  for (const name of names) {
+    if (!Object.prototype.hasOwnProperty.call(BUNDLED_SKILLS, name)) {
+      throw new Error(`unknown skill "${name}"; expected ${Object.keys(BUNDLED_SKILLS).join(', ')} or all`)
+    }
+  }
+  return names
+}
 
 export function parseArgs(argv) {
   const positional = []
@@ -155,33 +181,37 @@ export function providersText() {
   return lines.join('\n')
 }
 
-function installSkill(flags, env = process.env) {
-  if (!existsSync(SKILL_FILE)) throw new Error(`skill file not found: ${SKILL_FILE}`)
+function skillTargetRoots(env = process.env) {
   const home = env.HOME || homedir()
   const xdgConfig = env.XDG_CONFIG_HOME || join(home, '.config')
-  const targetMap = {
-    claude: join(home, '.claude', 'skills', 'jev'),
-    opencode: join(xdgConfig, 'opencode', 'skills', 'jev'),
-    orca: join(home, '.agents', 'skills', 'jev'),
-    agents: join(home, '.agents', 'skills', 'jev'),
-    codex: join(home, '.codex', 'skills', 'jev'),
+  return {
+    claude: join(home, '.claude', 'skills'),
+    opencode: join(xdgConfig, 'opencode', 'skills'),
+    orca: join(home, '.agents', 'skills'),
+    agents: join(home, '.agents', 'skills'),
+    codex: join(home, '.codex', 'skills'),
   }
+}
+
+function installSkill(flags, env = process.env) {
+  const roots = skillTargetRoots(env)
   const rawTarget = String(flags.target || 'all')
   const targets = rawTarget === 'all' ? ['claude', 'opencode', 'orca', 'codex'] : rawTarget.split(',').map((t) => t.trim()).filter(Boolean)
+  const skillNames = selectedSkillNames(flags)
   const installed = []
   for (const target of targets) {
-    const dir = targetMap[target]
-    if (!dir) throw new Error(`unknown skill target "${target}"; expected ${Object.keys(targetMap).join(', ')} or all`)
-    mkdirSync(dir, { recursive: true })
-    const dest = join(dir, 'SKILL.md')
-    if (flags.symlink) {
-      try { symlinkSync(SKILL_FILE, dest) } catch (error) {
-        if (error?.code !== 'EEXIST') throw error
-      }
-    } else {
-      copyFileSync(SKILL_FILE, dest)
+    const root = roots[target]
+    if (!root) throw new Error(`unknown skill target "${target}"; expected ${Object.keys(roots).join(', ')} or all`)
+    mkdirSync(root, { recursive: true })
+    for (const skillName of skillNames) {
+      const srcDir = BUNDLED_SKILLS[skillName].dir
+      if (!existsSync(join(srcDir, 'SKILL.md'))) throw new Error(`bundled skill "${skillName}" is missing SKILL.md in ${srcDir}`)
+      const dest = join(root, skillName)
+      rmSync(dest, { recursive: true, force: true })
+      if (flags.symlink) symlinkSync(srcDir, dest, 'dir')
+      else cpSync(srcDir, dest, { recursive: true })
+      installed.push(`${target}/${skillName}: ${dest}${flags.symlink ? ' (symlink)' : ''}`)
     }
-    installed.push(`${target}: ${dest}`)
   }
   return installed
 }
@@ -374,15 +404,30 @@ export async function main(argv = process.argv.slice(2), io = {}) {
     return
   }
   if (command === 'skill') {
-    const sub = rest[0]
+    const sub = rest[0] || 'list'
     if (sub === 'install') {
       const lines = installSkill(flags, env)
       out.write(lines.join('\n') + '\n')
       return
     }
-    out.write(`${SKILL_FILE}\n`)
-    out.write('Install it with: jev skill install --target all\n')
-    return
+    if (sub === 'path') {
+      const names = rest.length > 1 ? [rest[1]] : selectedSkillNames({ skill: 'all' })
+      for (const name of names) {
+        if (!Object.prototype.hasOwnProperty.call(BUNDLED_SKILLS, name)) {
+          throw new Error(`unknown skill "${name}"; expected ${Object.keys(BUNDLED_SKILLS).join(', ')}`)
+        }
+        out.write(`${BUNDLED_SKILLS[name].dir}/SKILL.md\n`)
+      }
+      return
+    }
+    if (sub === 'list') {
+      for (const [name, info] of Object.entries(BUNDLED_SKILLS)) {
+        out.write(`${name.padEnd(28)} ${info.dir}/SKILL.md\n`)
+        out.write(`${' '.repeat(29)}${info.description}\n`)
+      }
+      return
+    }
+    throw new Error(`unknown skill action "${sub}"; use list, path or install`)
   }
   if (command === 'paths') {
     out.write([
@@ -390,7 +435,7 @@ export async function main(argv = process.argv.slice(2), io = {}) {
       `credentials  ${credentialsPath(env)}`,
       `ledger       ${ledgerPath(env)}`,
       `opencodeAuth ${opencodeAuthPath(env)}`,
-      `skill        ${SKILL_FILE}`,
+      `skills       ${SKILLS_DIR}`,
       `today        ${dayKey(Date.now())}`,
     ].join('\n') + '\n')
     return
@@ -413,7 +458,7 @@ Usage:
   jev providers                List supported providers
   jev ledger [--json]          Show today's and cumulative ledger totals
   jev mcp                      Run the MCP server on stdio (for Claude Code, Orca, etc.)
-  jev skill [install --target all|claude,opencode,orca,codex] [--symlink]
+  jev skill [list|path [name]|install [--skill all|name,...] [--target all|claude,opencode,orca,codex] [--symlink]]
   jev paths                    Show config, credentials, ledger and skill paths
 
 Providers:

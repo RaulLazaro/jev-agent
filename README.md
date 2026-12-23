@@ -26,8 +26,9 @@ agent ecosystem and current Jev providers. See
 - **Bring your own billing**: OpenCode Go subscription, TypeSafe/OpenCode
   Console/OpenRouter/Vercel/Laya pay-as-you-go, or a custom System One endpoint.
 - **Works across agents**: a small stdio MCP server for Claude Code, OpenCode,
-  Orca, Codex, Cursor and other MCP hosts; a bundled skill; an optional native
-  OpenCode plugin; and a CLI fallback for agents with a shell.
+  Orca, Codex, Cursor and other MCP hosts; bundled skills (the tool skill, the
+  official TypeSafe skill and a community-recommended reference skill); an
+  optional native OpenCode plugin; and a CLI fallback for agents with a shell.
 - **Explicit and opt-in**: the agent calls the tool only when it chooses to.
 - **Safe by default**: user-level config, API keys stored with mode `0600`,
   keys redacted from errors, strict question validation and daily spend caps.
@@ -62,6 +63,25 @@ node bin/jev.js --help
 
 The package provides two binaries: `jev` (CLI and `jev mcp`) and the alias
 `jev-mcp` (equivalent to `jev mcp`).
+
+## Bundled skills
+
+Every install copies three skills into the selected agent skill directories
+(`~/.claude/skills`, `~/.config/opencode/skills`, `~/.agents/skills` for Orca,
+`~/.codex/skills`):
+
+| Skill | Source | What it is for |
+| --- | --- | --- |
+| `jev` | This repository (MIT) | How and when to call the `jev_ask` / MCP `ask` tool: primitives, batching, state and question design, probabilities and errors |
+| `typesafe-ai` | [typesafe-ai/skills](https://github.com/typesafe-ai/skills) (**official**, MIT, vendored verbatim at commit `302eea6`) | Building software and integrations with the TypeSafe System One API / Jev (contract, patterns, confidence, cookbooks) |
+| `building-with-typesafe-jev` | [aaddrick/building-with-typesafe-jev](https://github.com/aaddrick/building-with-typesafe-jev) (community-recommended, MIT, vendored verbatim at commit `a46856c`) | Designing typed Jev decisions and learning from community prior art, with its full reference directory |
+
+The two upstream skills are included unmodified, with their licences and
+provenance (source, commit and SHA-256) recorded in
+[`skills/README.md`](skills/README.md). Use `jev skill list` to see them,
+`jev skill path <name>` to locate one and `jev skill install --skill jev` (or
+another name, or a comma-separated list) to install a subset. Without `--skill`,
+all bundled skills are installed.
 
 ## Quick start
 
@@ -147,7 +167,7 @@ jev ask --state <text|@file|-> --questions <json|@file> [--json]
 jev providers [--json]       List providers, billing, endpoints and env vars
 jev ledger [--json]          Today's and cumulative ledger totals
 jev mcp                      Run the MCP stdio server
-jev skill [install --target all|claude,opencode,orca,codex] [--symlink]
+jev skill [list|path [name]|install [--skill all|name,...] [--target all|claude,opencode,orca,codex] [--symlink]]
 jev paths [--json]           Show config, credentials, ledger and skill paths
 jev help | version
 ```
@@ -169,7 +189,7 @@ claude mcp add --scope user jev -- jev mcp
 claude mcp list
 ```
 
-The skill goes to `~/.claude/skills/jev/SKILL.md`; the MCP server is added to
+The bundled skills go to `~/.claude/skills/`; the MCP server is added to
 user scope in Claude Code and the tool appears as `mcp__jev__ask`. If Claude
 Code reports `Not checked`, start Claude in a trusted project folder or check
 the server with `claude mcp get jev`.
@@ -185,7 +205,7 @@ opencode mcp add --global jev -- jev mcp
 opencode mcp list   # should show: ✓ jev connected
 ```
 
-The skill goes to `~/.config/opencode/skills/jev/SKILL.md`. Depending on the
+The bundled skills go to `~/.config/opencode/skills/`. Depending on the
 host version the tool is exposed as `jev_ask` or the `ask` tool on the `jev`
 server.
 
@@ -199,7 +219,7 @@ plugin). The native plugin adds no hooks or automatic calls.
 ### Orca (skill + MCP or CLI)
 
 ```bash
-jev skill install --target orca     # ~/.agents/skills/jev/SKILL.md (shared by Orca)
+jev skill install --target orca     # ~/.agents/skills/{jev,typesafe-ai,building-with-typesafe-jev} (shared by Orca)
 ```
 
 Orca shares global skills from `~/.agents/skills` and runs agents such as
@@ -218,13 +238,13 @@ printf '%s' '{"state":"ping","questions":{"ok":{"type":"noul","instructions":"Is
 
 Register a stdio MCP server named `jev` whose command is `jev mcp` (or
 `node /path/to/jev-agent/bin/jev.js mcp`), then install the skill with
-`jev skill install --target codex` (or copy `skills/jev/SKILL.md` into your
+`jev skill install --target codex` (or copy the `skills/` directories into your
 agent's skills directory). The server exposes one tool, `ask`, with the schema
 below.
 
 The skill files are plain Markdown and work in any agent that reads
-`SKILL.md` directories. `jev skill install --target all` copies the skill to
-Claude Code, OpenCode, Orca (`~/.agents/skills`) and Codex locations.
+`SKILL.md` directories. `jev skill install --target all` copies all bundled
+skills to Claude Code, OpenCode, Orca (`~/.agents/skills`) and Codex locations.
 
 ## Tool shape
 
@@ -379,7 +399,9 @@ Layout:
   `ledger.js`, `tool.js`, `mcp.js`, `cli.js`, `index.js`.
 - `bin/` — `jev` and `jev-mcp` entry points.
 - `adapters/opencode/` — optional native OpenCode plugin.
-- `skills/jev/` — bundled agent skill.
+- `skills/` — bundled agent skills (`jev`, official `typesafe-ai`, and
+  community-recommended `building-with-typesafe-jev`) with provenance in
+  `skills/README.md`.
 - `docs/DESIGN.md` — architecture and design decisions.
 - `test/` — Node test suites.
 

@@ -57,7 +57,7 @@ test('setup clears keys and custom requires base url', async () => {
   )
 })
 
-test('skill install copies to requested targets under the fake HOME', async () => {
+test('skill install copies all bundled skills to requested targets under the fake HOME', async () => {
   const { env } = cliEnv()
   const out = sink()
   const err = sink()
@@ -65,4 +65,22 @@ test('skill install copies to requested targets under the fake HOME', async () =
   assert.match(readFileSync(join(env.HOME, '.claude', 'skills', 'jev', 'SKILL.md'), 'utf8'), /name: jev/)
   assert.match(readFileSync(join(env.XDG_CONFIG_HOME, 'opencode', 'skills', 'jev', 'SKILL.md'), 'utf8'), /name: jev/)
   assert.match(readFileSync(join(env.HOME, '.agents', 'skills', 'jev', 'SKILL.md'), 'utf8'), /name: jev/)
+  assert.match(readFileSync(join(env.HOME, '.claude', 'skills', 'typesafe-ai', 'SKILL.md'), 'utf8'), /name: typesafe-ai/)
+  assert.match(readFileSync(join(env.HOME, '.claude', 'skills', 'building-with-typesafe-jev', 'SKILL.md'), 'utf8'), /building-with-typesafe-jev/)
+  assert.match(readFileSync(join(env.HOME, '.claude', 'skills', 'building-with-typesafe-jev', 'prior-art', 'INDEX.md'), 'utf8'), /Prior Art/i)
+})
+
+test('skill install can select one skill and skill list reports bundled skills', async () => {
+  const { env } = cliEnv()
+  const out = sink()
+  const err = sink()
+  await main(['skill', 'install', '--target', 'claude', '--skill', 'jev'], { out, err, env })
+  assert.match(readFileSync(join(env.HOME, '.claude', 'skills', 'jev', 'SKILL.md'), 'utf8'), /name: jev/)
+  let missing = false
+  try { readFileSync(join(env.HOME, '.claude', 'skills', 'typesafe-ai', 'SKILL.md')) } catch { missing = true }
+  assert.equal(missing, true)
+  const list = sink()
+  await main(['skill', 'list'], { out: list, err, env })
+  assert.match(list.text, /typesafe-ai/)
+  assert.match(list.text, /building-with-typesafe-jev/)
 })

@@ -41,7 +41,10 @@ src/mcp.js         zero-dependency MCP stdio server exposing one tool: ask
 src/cli.js         jev setup/status/test/ask/providers/skill/paths/mcp
 src/index.js       library exports
 adapters/opencode  optional native OpenCode plugin registering jev_ask
-skills/jev         SKILL.md guidance for agents (Claude Code, OpenCode, Orca, Codex)
+skills/jev         tool-usage skill (call jev_ask / MCP ask well)
+skills/typesafe-ai official TypeSafe skill, vendored verbatim (MIT)
+skills/building-with-typesafe-jev  community-recommended skill, vendored verbatim (MIT)
+skills/README.md   provenance: upstream repo, commit, licence, SHA-256
 ```
 
 ### Request flow
@@ -146,10 +149,20 @@ surface (MCP, OpenCode plugin, CLI) enforces the same rules.
 
 - **MCP** is the common denominator: Claude Code, OpenCode, Orca-managed
   agents, Codex, Cursor and other MCP hosts can all register one stdio server.
-- **Skill** (`skills/jev/SKILL.md`) teaches when and how to call the tool,
-  question design, and the CLI fallback. It is distributed for Claude Code,
-  OpenCode, Orca (`~/.agents/skills`) and Codex; the same content works
-  anywhere an agent reads `SKILL.md`.
+- **Skills** are distributed for Claude Code, OpenCode, Orca
+  (`~/.agents/skills`) and Codex; the same directories work anywhere an agent
+  reads `SKILL.md`. Three are bundled:
+  - `skills/jev` teaches when and how to call the tool, question design, and
+    the CLI fallback;
+  - `skills/typesafe-ai` is the official TypeSafe skill, vendored verbatim
+    (MIT, provenance in `skills/README.md`), for building integrations with
+    the TypeSafe API;
+  - `skills/building-with-typesafe-jev` is a community-recommended skill by
+    aaddrick, vendored verbatim with its reference directory (MIT, provenance
+    in `skills/README.md`).
+  `jev skill install` copies all three by default; `--skill <name,...>` selects
+  a subset. Upstream files are never edited; updates are re-vendored and their
+  commit and hash recorded in `skills/README.md`.
 - **Native OpenCode adapter** (`adapters/opencode`) registers `jev_ask` using
   the host's plugin API. It is optional; the MCP route is the primary one and
   avoids duplicating tool definitions if both are enabled.
@@ -185,7 +198,8 @@ isolated temporary HOME/XDG directories, and cover:
 - ledger accounting and cost precedence
 - tool validation, daily caps and missing-key errors
 - MCP protocol handling (`initialize`, `tools/list`, `tools/call`, errors)
-- CLI setup/status/skill installation and key non-disclosure
+- CLI setup/status/skill installation (all bundled skills and subsets) and key
+  non-disclosure
 
 The CI workflow runs `node --test` on Node 22.
 

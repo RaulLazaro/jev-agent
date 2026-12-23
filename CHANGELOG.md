@@ -6,7 +6,13 @@ Initial release.
 
 - Optional Jev tool for coding agents: zero-dependency MCP stdio server
   (`jev mcp` / `jev-mcp`) exposing one tool (`ask`), CLI (`jev`), bundled
-  agent skill and optional native OpenCode plugin adapter.
+  agent skills and optional native OpenCode plugin adapter.
+- Bundled skills: `jev` (tool usage), `typesafe-ai` (official TypeSafe skill,
+  vendored verbatim, MIT) and `building-with-typesafe-jev` (community-
+  recommended skill by aaddrick, vendored verbatim with references, MIT), with
+  provenance in `skills/README.md`; `jev skill list|path|install` supports
+  selecting all or a subset and copying or symlinking to Claude Code,
+  OpenCode, Orca and Codex skill directories.
 - Providers: OpenCode Go (subscription), TypeSafe, OpenCode Console,
   OpenRouter Decisions API, Vercel AI Gateway, Laya Studio and custom System
   One-compatible endpoints.
@@ -16,4 +22,4 @@ Initial release.
   strict question validation, retries with `Retry-After` cap, secret
   redaction in errors and ledger records.
 - Documentation: README, `docs/DESIGN.md`, usage skill and `CHANGELOG.md`.
-- 37 offline `node --test` tests and GitHub Actions CI workflow.
+- 38 offline `node --test` tests and GitHub Actions CI workflow.

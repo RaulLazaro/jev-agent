@@ -12,6 +12,12 @@ description: >
 
 # Using Jev
 
+Two companion skills are bundled in this package for work on code that *calls*
+Jev: the official `typesafe-ai` skill and the community-recommended
+`building-with-typesafe-jev` skill. Use this `jev` skill for deciding when and
+how to invoke the `jev_ask` tool, and those companion skills when designing or
+reviewing a Jev integration in an application.
+
 The Jev tool is available under one of these names depending on the host:
 
 - OpenCode native plugin: `jev_ask`
