@@ -1,0 +1,53 @@
+{
+  "name": "jev-agent",
+  "version": "0.1.0",
+  "description": "One optional Jev (TypeSafe System One) tool for coding agents and agent managers: Claude Code, OpenCode, Orca and any MCP client, with subscription or pay-as-you-go providers.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Raúl Lázaro Sánchez (https://github.com/RaulLazaro)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RaulLazaro/jev-agent.git"
+  },
+  "homepage": "https://github.com/RaulLazaro/jev-agent#readme",
+  "bugs": {
+    "url": "https://github.com/RaulLazaro/jev-agent/issues"
+  },
+  "bin": {
+    "jev": "./bin/jev.js",
+    "jev-mcp": "./bin/jev-mcp.js"
+  },
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./opencode": "./adapters/opencode/index.js",
+    "./skills/jev/SKILL.md": "./skills/jev/SKILL.md",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin",
+    "src",
+    "adapters",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "start": "node ./bin/jev.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "jev",
+    "typesafe",
+    "system-one",
+    "mcp",
+    "claude-code",
+    "opencode",
+    "orca",
+    "agent-tools",
+    "decision-model"
+  ]
+}
